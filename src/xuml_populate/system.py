@@ -19,6 +19,8 @@ from xuml_metamodel import mmdb_path
 from xuml_metamodel.mmclass_nt import System_i, Domain_i, Realized_Domain_i
 from xuml_populate.config import mmdb
 from xuml_populate.populate.domain import Domain
+from xuml_populate.resolve_imports import resolve_imports
+from xuml_populate.exceptions.mp_exceptions import DuplicateMethod
 
 if __debug__:
     from xuml_populate.utility import print_mmdb
@@ -119,11 +121,16 @@ class System:
                     for class_folder in class_folders:
                         # Process each method file in this class folder
                         for method_file in class_folder.glob("*.mtd"):
-                            method_name = method_file.stem
                             _logger.info(f"Processing method: [{method_file}]")
                             # Parse the method file and insert it in the subsystem subsys_parse
                             mtd_parse = MethodParser.parse_file(method_file, debug=False)
-                            self.content[domain_name]['subsystems'][subsys_name]['methods'][method_name] = mtd_parse
+                            # Method names are unique only within a class, so key by class and method name
+                            method_key = (mtd_parse.class_name, mtd_parse.method)
+                            subsys_methods = self.content[domain_name]['subsystems'][subsys_name]['methods']
+                            if method_key in subsys_methods:
+                                raise DuplicateMethod(cname=mtd_parse.class_name, method=mtd_parse.method,
+                                                      subsystem=subsys_name)
+                            subsys_methods[method_key] = mtd_parse
                 else:
                     _logger.info("No method dir")
 
@@ -152,6 +159,11 @@ class System:
                     self.content[domain_name]['mark'] = mdata
                 else:
                     _logger.info("No external dir")
+
+            # Merge this domain's subsystem class models into a single class model with imports resolved
+            if domain_name:
+                d = self.content[domain_name]
+                d['classes'], d['rels'] = resolve_imports(domain=domain_name, subsystems=d['subsystems'])
 
         self.populate()
 

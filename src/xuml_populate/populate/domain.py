@@ -77,17 +77,24 @@ class Domain:
         Transaction.execute(db=mmdb, name=tr_Modeled_Domain)
         _logger.info(f"Transaction closed: domain and subsystems [{domain}]")
 
-        # Process all subsystem elements
-        for subsys_parse in content['subsystems'].values():
-            subsys = Subsystem(subsys_parse=subsys_parse['class_model'].subsystem)
-            _logger.info("Populating classes")
+        # Subsystem numbering (cnums) for each subsystem keyed by subsystem name
+        subsystems = {name: Subsystem(subsys_parse=s['class_model'].subsystem)
+                      for name, s in content['subsystems'].items()}
 
-            # Insert classes
-            for c in subsys_parse['class_model'].classes:
-                MMclass.populate(domain=domain, subsystem=subsys, record=c)
-            _logger.info("Populating relationships")
-            for r in subsys_parse['class_model'].rels:
-                Relationship.populate(domain=domain, subsystem=subsys, record=r)
+        # Imports have been resolved into a single domain class model (see resolve_imports.py)
+        # Each element remains numbered within the subsystem that defines it.
+        # All classes in every subsystem must exist before any relationship, method or state model
+        # refers to them, so we populate in phases across the whole domain.
+        _logger.info("Populating classes")
+        for sname, c in content['classes']:
+            MMclass.populate(domain=domain, subsystem=subsystems[sname], record=c)
+
+        _logger.info("Populating relationships")
+        for sname, r in content['rels']:
+            Relationship.populate(domain=domain, subsystem=subsystems[sname], record=r)
+
+        for sname, subsys_parse in content['subsystems'].items():
+            subsys = subsystems[sname]
 
             # Insert methods
             _logger.info("Populating methods")

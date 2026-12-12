@@ -25,6 +25,24 @@ class UnknownRelationshipType(MDPopulationException):
     def __str__(self):
         return f'{pre}Relationship is not a Generalization, Ordinal or Assocation.{post}'
 
+class DomainModelResolution(MDPopulationException):
+    def __init__(self, domain, errors):
+        self.domain = domain
+        self.errors = errors
+
+    def __str__(self):
+        listing = "\n    ".join(self.errors)
+        return f'{pre}Cannot resolve subsystems of domain {self.domain} into a single class model:\n    {listing}{post}'
+
+class DuplicateMethod(MDPopulationException):
+    def __init__(self, cname, method, subsystem):
+        self.cname = cname
+        self.method = method
+        self.subsystem = subsystem
+
+    def __str__(self):
+        return f'{pre}Method {self.cname}.{self.method} is defined more than once in subsystem {self.subsystem}.{post}'
+
 class CnumsExceeded(MDPopulationException):
     def __init__(self, maxcnum):
         self.maxcnum = maxcnum

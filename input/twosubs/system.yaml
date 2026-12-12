@@ -1,0 +1,6 @@
+# Test system: one domain split into two subsystems that import classes from each other
+
+Domains:
+
+  # First listed is the application domain, the main purpose of the system
+  - Importing, IMP # Name, Alias

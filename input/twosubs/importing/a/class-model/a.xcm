@@ -1,0 +1,38 @@
+metadata
+    Title : Subsystem A / Importing Domain
+    Author : Leon Starr
+    Document ID : mint.test.importing.a.1
+    Version : 0.1.0
+    Creation date : December 12, 2026
+    Modification date : December 12, 2026
+    Organization : Model Integration, LLC / www.modelint.com
+    Organization logo > mint
+domain Importing, IMP
+subsystem A, A 1-49
+class I <import:B>
+attributes
+    ID {I}
+    H {I}
+--
+class X
+attributes
+    ID : X ID {I}
+    I {R1}
+    H {R1}
+--
+class Y
+attributes
+    ID : Y ID {I}
+    X {R2}
+--
+relationships
+    R1
+    refers to, 1 I
+    is referred to by, 1c X
+    X.(I, H) -> I.(ID, H)
+--
+    R2
+    is owned by, 1 X
+    owns, M Y
+    Y.X -> X.ID
+--

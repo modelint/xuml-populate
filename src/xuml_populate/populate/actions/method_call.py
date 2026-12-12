@@ -111,7 +111,7 @@ class MethodCall:
             raise ActionException(msg)
         target_method_anum = target_method.body[0]["Anum"]
         target_method_sig_r = Relation.semijoin(db=mmdb, rname2='Method Signature',
-                                                attrs={'Name': 'Method', 'Domain': 'Domain'})
+                                                attrs={'Name': 'Method', 'Class': 'Class', 'Domain': 'Domain'})
         # IMPORTANT:
         # We need the signature of the method we are calling (not the signature of the activity calling the method)
         target_method_signum = target_method_sig_r.body[0]['SIGnum']
