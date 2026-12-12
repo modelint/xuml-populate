@@ -15,7 +15,7 @@ from xuml_populate.config import mmdb
 from xuml_populate.exceptions.action_exceptions import UndefinedAttribute, IncompleteActionException
 from xuml_populate.populate.mm_type import MMtype
 from xuml_metamodel.mmclass_nt import (
-    Attribute_i, Non_Derived_Attribute_i, Model_Attribute_i,
+    Attribute_i, Non_Derived_Attribute_i, Derived_Attribute_i, Model_Attribute_i,
     Identifier_i, Irreducible_Identifier_i, Super_Identifier_i, Identifier_Attribute_i,
     Default_Initial_Value_i
 )
@@ -112,9 +112,13 @@ class Attribute:
                 ])
 
         else:
-            msg = f"Handle derived attribute population later in Attribute"
-            _logger.error(msg)
-            raise IncompleteActionException(msg)
+            # Derivation sources (Attribute In Derivation) are not yet specified in the class model,
+            # so for now we populate only the Derived Attribute subclass
+            Relvar.insert(db=mmdb, tr=tr, relvar='Derived_Attribute', tuples=[
+                Derived_Attribute_i(Name=record['name'], Class=cname, Domain=domain)
+            ])
+            if record.get('default_value'):
+                _logger.warning(f"Default value ignored on derived attribute [{cname}.{record['name']}]")
 
         for i in participating_ids:
             # Add Identifier if it is not already in the population

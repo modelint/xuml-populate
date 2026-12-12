@@ -1,0 +1,154 @@
+metadata
+    Title : Ego Vehicle Subsystem / Vehicle Guidance Domain
+    Author : Leon Starr
+    Document ID : mint.aumovio.ego.td.1
+    Version : Version 0.1.0
+    /// Creation date : December 8, 2026
+    Modification date : December 8, 2026
+    Organization : Model Integration, LLC / www.modelint.com
+    Organization logo > mint
+domain Vehicle Guidance, VG
+subsystem Ego Vehicle, EGO 150-199
+class Active Driving Lane, ADL
+attributes
+    Current lane inside division : Lane Division ID {I2, R151}
+    Current lane outside division : Lane Division ID {I2, R151}
+    Road segment : Road Segment ID {I2, R151}
+    /Inner division traversable : Boolean = false
+    /Outer division traversable : Boolean
+--
+class Driving Lane, DL <import:Road>
+attributes
+    Inside division {I}
+    Outside division {I}
+    Road segment {I}
+--
+class Driving Lane Change, DLC
+attributes
+    Ego : Ego ID {I, R152}
+    Target lane inside division : Lane Division ID {I2, R152c}
+    Target lane outside division : Lane Division ID {I2, R152c}
+    Road segment : Road Segment ID {I2, R152}
+    Target lane open : Boolean = false
+    Traverse ok : Boolean = false
+    Premature crossing : Boolean = false
+    Lingering crossing : Boolean = false
+    Max lane change time exceeded : Boolean = false
+--
+///methods
+///    Start monitoring target lane()
+///    Stop monitoring target lane()
+///    Lane status()
+///--
+class Ego Vehicle, EV
+attributes
+    ID : Ego ID
+    Personality {R153}
+    Speed : Speed
+    Heading : Heading
+    Mass : Mass
+--
+class Lane Change Behavior Specification, LCBS
+attributes
+    Personality : Personality Name {I, R154}
+    Max wait for open space : Duration
+    Max maneuver duration : Duration
+    Max lane change duration : Duration
+    Min advance indication : Duration
+    Min complete indication : Duration
+    Successive lane change inhibit period : Duration
+--
+class Lane Configuration Segment, LCS <import:Lane Reconfiguration>
+attributes
+    ID : LCS ID {I}
+    Road segment : Road Segment ID {I}
+--
+class Multi Lane Maneuver, MLM
+attributes
+    Ego : Ego ID {I, R157}
+    Target lane inside divison {I2, R157}
+    Target lane outside division : Lane Division ID {I2, R157}
+    Road segment : Road Segment ID {I2, R157c}
+    Direction : Inner Outer
+    Completion turn signal : Turn Indicate
+    /Turn direction : Left Right
+    Abort requested : Boolean = false
+--
+class Non Traveling Ego Vehicle, EVNT
+attributes
+    Ego : Ego ID {I, R156}
+--
+class On Road Ego Vehicle, RDEGO
+attributes
+    Ego : Ego ID {I, R150}
+    Road : Road ID {I2, R150}
+--
+class Personality
+attributes
+    Name : Personality Name {I}
+--
+class Road <import:Road>
+attributes
+    ID {I}
+--
+class Traveling Ego Vehicle, EVTRAV
+attributes
+    Ego : Ego ID {I, R156}
+    LCS : LCS ID {R158}
+    LCS road segment : Road Segment ID {R158c}
+--
+///methods
+///    New lane( inside: Lane Division ID,
+///              outside: Lane Division ID )
+///    Update LCS( id: LCS ID, road segment: Road Segment ID )
+///--
+relationships
+    R150
+    is driving on, 1c Road
+    is being driven on, 1c Ego Vehicle
+    1 On Road Ego Vehicle
+    On Road Ego Vehicle.Ego -> Ego Vehicle.ID
+    On Road Ego Vehicle.Road -> Road.ID
+--
+    R151
+    is current path of travel for, 1c Traveling Ego Vehicle
+    is traveling in, 1 Driving Lane
+    1 Active Driving Lane
+    Active Driving Lane.Ego -> Traveling Ego Vehicle.Ego
+    Active Driving Lane.(Current lane inside division, Current lane outside division, Road segment) -> Driving Lane.(Inside division, Outside division, Road segment)
+--
+    R152
+    is traversed by, 1c Multi Lane Maneuver
+    needs to traverse, 1 Driving Lane
+    1 Driving Lane Change
+    Driving Lane Change.Ego -> Multi Lane Maneuver.Ego
+    Driving Lane Change.(Target lane inside division, Target lane outside division, Road segment) -> Driving Lane.(Inside division, Outside division, Road segment)
+--
+    R153
+    behavior is tuned by, 1 Personality
+    tunes behavior of, 1c Ego Vehicle
+    Ego Vehicle.Personality -> Personality.Name
+--
+    R154
+    defines, 1 Lane Change Behavior Specification
+    is defined for, 1 Personality
+    Lane Change Behavior Specification.Personality -> Personality.Name
+--
+    R156
+    On Road Ego Vehicle +
+        Non Traveling Ego Vehicle
+        Traveling Ego Vehicle
+    <subclass>.Ego -> On Road Ego Vehicle.Ego
+--
+    R157
+    is desired lane of, 1c Traveling Ego Vehicle
+    wants to get into, 1c Driving Lane
+    1 Multi Lane Maneuver
+    Multi Lane Maneuver.Ego -> Traveling Ego Vehicle.Ego
+    Multi Lane Maneuver.(Target lane inside division, Target lane outside division, Road segment) -> Driving Lane.(Inside division, Outside division, Road segment)
+--
+    R158
+    envelopes path of, 1c Traveling Ego Vehicle
+    is driving through, 1 Lane Configuraton Segment
+    Traveling Ego Vehicle.(LCS, LCS road segment) -> Lane Configuration Segment.(ID, Road segment)
+--

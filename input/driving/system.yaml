@@ -1,0 +1,9 @@
+# Here we have information about the overall System
+
+Domains:
+
+  # First listed is the application domain, the main purpose of the system
+  - Vehicle Guidance, VG # Name, Alias
+
+  # The rest are service domains, supporting the application directly or indirectly
+  # (None yet specified for the driving system)

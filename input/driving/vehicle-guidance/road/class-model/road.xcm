@@ -1,0 +1,130 @@
+metadata
+    Title : Road Subsystem / Vehicle Guidance Domain
+    Author : Leon Starr
+    Document ID : mint.aumovio.guidance.road.td.1a
+    Version : 0.2.0
+    /// Creation date : December 8, 2026
+    Modification date : December 9, 2026
+    Organization : Model Integration, LLC / www.modelint.com
+    Organization logo > mint
+domain Vehicle Guidance, VG
+subsystem Road, R 1-49
+class Bidirectional Lane
+attributes
+    Inside division : Lane Division ID {I, R19}
+    Outside division : Lane Division ID {I, R19}
+    Road segment : Road Segment ID {I, R19}
+--
+class Driving Lane
+attributes
+    Inside division : Lane Division ID {I, R10}
+    Outside division : Lane Division ID {I, R10}
+    Road segment : Road Segment ID {I, R10}
+    Bike sharing : Boolean
+--
+class Lane
+attributes
+    Inside division : Lane Division ID {I, R21}
+    Outside division : Lane Division ID {I, R21}
+    Road segment : Road Segment ID {I, R21, R22}
+    Width : Distance
+--
+class Lane Division
+attributes
+    ID : Lane Division ID {I}
+    Road segment : Road Segment ID {I, I2, R20}
+    Opposing traffic : Boolean
+    Temporary : Boolean
+    Width : Stripe Width
+    Position : Distance {I2, OR37}
+--
+class Left Road Edge
+attributes
+    Road segment : Road Segment ID {I, R24, R15}
+--
+class Non Driving Lane
+attributes
+    Inside division : Lane Division ID {I, R10}
+    Outside division : Lane Division ID {I, R10}
+    Road segment : Road Segment ID {I, R10}
+--
+class Right Road Edge
+attributes
+    Road segment : Road Segment ID {I, R23, R15}
+--
+class Road Edge
+attributes
+    Road segment : Road Segment ID {I, R41}
+    Side : Left Right {I}
+    Lane division : Lane Division ID {R41}
+--
+class Road Segment
+attributes
+    ID : Road Segment ID {I}
+    Grade : Road Grade
+    Pavement : Surface Material
+    Condition : Surface Condition
+    Width : Distance
+    Weathering : Surface Weather
+--
+class Unidirectional Lane
+attributes
+    Inside division : Lane Division ID {I, R19}
+    Outside division : Lane Division ID {I, R19}
+    Road segment : Road Segment ID {I, R19}
+--
+relationships
+    R10
+    Unidirectional Lane +
+        Non Driving Lane
+        Driving Lane
+    <subclass>.(Inside division, Outside division, Road segment) -> Unidirectional Lane.(Inside division, Outside division, Road segment)
+--
+    R15
+    Road Edge +
+        Left Road Edge
+        Right Road Edge
+    <subclass>.Road segment -> Road Edge.Road segment
+--
+    R19
+    Lane +
+        Unidirectional Lane
+        Bidirectional Lane
+    <subclass>.(Inside division, Outside division, Road segment) -> Lane.(Inside division, Outside division, Road segment)
+--
+    R20
+    separates traffic on, 1 Road Segment
+    traffic is separated by, M Lane Division
+    Lane Division.Road segment -> Road Segment.ID
+--
+    R21
+    is outside adjacent to, Mc Lane Division
+    is inside adjacent to, Mc Lane Division
+    1 Lane
+    Lane.(Inside division, Road segment) -> Lane Division.(ID, Road segment)
+    Lane.(Outside division, Road segment) -> Lane Division.(ID, Road segment)
+--
+    R22
+    has traffic organized by, M Lane
+    organized traffic for, 1 Road Segment
+    Lane.Road segment -> Road Segment.ID
+--
+    R23
+    is bounded on right side by, 1 Right Road Edge
+    bounds right side of, 1 Road Segment
+    Right Road Edge.Road segment -> Road Segment.ID
+--
+    R24
+    is bounded on left side by, 1 Left Road Edge
+    bounds left side of, 1 Road Segment
+    Left Road Edge.Road segment -> Road Segment.ID
+--
+    OR37
+    innermost / outermost, Lane Division
+    Position : I2
+--
+    R41
+    marks, 1c Road Edge
+    is marked by, 1 Lane Division
+    Road Edge.(Lane division, Road segment) -> Lane Division.(ID, Road segment)
+--
