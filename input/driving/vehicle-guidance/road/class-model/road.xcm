@@ -2,9 +2,9 @@ metadata
     Title : Road Subsystem / Vehicle Guidance Domain
     Author : Leon Starr
     Document ID : mint.aumovio.guidance.road.td.1a
-    Version : 0.3.0
+    Version : 0.3.1
     /// Creation date : December 8, 2026
-    Modification date : December 9, 2026
+    Modification date : December 15, 2026
     Organization : Model Integration, LLC / www.modelint.com
     Organization logo > mint
 domain Vehicle Guidance, VG
@@ -41,6 +41,7 @@ attributes
 class Left Road Edge
 attributes
     Road segment : Road Segment ID {I, R24, R15}
+    Side : Left Right {I, R15}
 --
 class Non Driving Lane
 attributes
@@ -51,6 +52,7 @@ attributes
 class Right Road Edge
 attributes
     Road segment : Road Segment ID {I, R23, R15}
+    Side : Left Right {I, R15}
 --
 class Road
 attributes
@@ -94,7 +96,7 @@ relationships
     Road Edge +
         Left Road Edge
         Right Road Edge
-    <subclass>.Road segment -> Road Edge.Road segment
+    <subclass>.(Road segment, Side) -> Road Edge.(Road segment, Side)
 --
     R19
     Lane +
