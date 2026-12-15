@@ -7,11 +7,10 @@ import logging
 
 # Model Integration
 from pyral.relvar import Relvar
-from pyral.relation import Relation
 
 # xUML Populate
 from xuml_populate.config import mmdb
-from xuml_populate.exceptions.class_exceptions import MixedTargetID, ReferenceToNonIdentifier
+from xuml_populate.populate.reference import targetid
 from xuml_metamodel.mmclass_nt import (Association_i, Binary_Association_i, Association_Class_i,
                                                Perspective_i, Asymmetric_Perspective_i, T_Perspective_i,
                                                P_Perspective_i, Reference_i, Formalizing_Class_Role_i,
@@ -167,7 +166,7 @@ class BinaryAssociation:
                     Attribute_Reference_i(From_attribute=from_attr, From_class=self.ref1_source['class'],
                                           To_attribute=to_attr, To_class=self.ref1_target['class'],
                                           Ref='T',
-                                          Domain=domain, To_identifier=self.ref2_target_id, Rnum=self.rnum)
+                                          Domain=domain, To_identifier=self.ref1_target_id, Rnum=self.rnum)
                 ])
 
             # P Reference
@@ -202,19 +201,6 @@ class BinaryAssociation:
                 ])
 
     def targetid(self, ref) -> int:
-        # OR restriction criteria not yet supported in PyRAL, so we iterate on the attributes
-        to_id = None
-        for to_attr in ref['attrs']:
-            R = f"Attribute:<{to_attr}>, Class:<{ref['class']}>, Domain:<{self.domain}>"
-            result = Relation.restrict(db=mmdb, relation='Identifier_Attribute', restriction=R)
-            if not result.body:
-                _logger.exception(f"No identifier found in attribute reference on [{self.rnum}]")
-                raise ReferenceToNonIdentifier
-            attr_id = int(result.body[0]['Identifier'])
-            if not to_id:
-                to_id = attr_id
-            elif to_id != attr_id:
-                _logger.exception(f"Multiple identifiers referenced on [{self.rnum}]")
-                raise MixedTargetID
-        return to_id
+        """Number of the target identifier formed by the referenced attributes (see reference.targetid)"""
+        return targetid(ref=ref, rnum=self.rnum, domain=self.domain)
 

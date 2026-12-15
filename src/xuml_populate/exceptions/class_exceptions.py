@@ -19,4 +19,4 @@ class ReferenceToNonIdentifier(UserModel):
 
 class MixedTargetID(UserModel):
     def __str__(self):
-        return f"{pre}Attributes from more than one ID in target reference"
+        return f"{pre}Referenced attributes do not form exactly one complete identifier in target (see log)"
