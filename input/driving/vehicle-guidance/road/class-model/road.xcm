@@ -2,7 +2,7 @@ metadata
     Title : Road Subsystem / Vehicle Guidance Domain
     Author : Leon Starr
     Document ID : mint.aumovio.guidance.road.td.1a
-    Version : 0.2.0
+    Version : 0.3.0
     /// Creation date : December 8, 2026
     Modification date : December 9, 2026
     Organization : Model Integration, LLC / www.modelint.com
@@ -52,6 +52,10 @@ class Right Road Edge
 attributes
     Road segment : Road Segment ID {I, R23, R15}
 --
+class Road
+attributes
+    ID : Road ID {I}
+--
 class Road Edge
 attributes
     Road segment : Road Segment ID {I, R41}
@@ -66,6 +70,7 @@ attributes
     Condition : Surface Condition
     Width : Distance
     Weathering : Surface Weather
+    Road : Road ID {R1}
 --
 class Unidirectional Lane
 attributes
@@ -74,6 +79,11 @@ attributes
     Road segment : Road Segment ID {I, R19}
 --
 relationships
+    R1
+    splits across intersections into, M Road Segment
+    is stretch between intersections in, 1 Road
+    Road Segment.Road -> Road.ID
+--
     R10
     Unidirectional Lane +
         Non Driving Lane

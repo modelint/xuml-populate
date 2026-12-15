@@ -2,15 +2,16 @@ metadata
     Title : Ego Vehicle Subsystem / Vehicle Guidance Domain
     Author : Leon Starr
     Document ID : mint.aumovio.ego.td.1
-    Version : Version 0.1.0
+    Version : Version 0.2.0
     /// Creation date : December 8, 2026
-    Modification date : December 8, 2026
+    Modification date : December 12, 2026
     Organization : Model Integration, LLC / www.modelint.com
     Organization logo > mint
 domain Vehicle Guidance, VG
 subsystem Ego Vehicle, EGO 150-199
 class Active Driving Lane, ADL
 attributes
+    Ego : Ego ID {I, R151}
     Current lane inside division : Lane Division ID {I2, R151}
     Current lane outside division : Lane Division ID {I2, R151}
     Road segment : Road Segment ID {I2, R151}
@@ -42,7 +43,7 @@ attributes
 ///--
 class Ego Vehicle, EV
 attributes
-    ID : Ego ID
+    ID : Ego ID {I}
     Personality {R153}
     Speed : Speed
     Heading : Heading
@@ -58,15 +59,10 @@ attributes
     Min complete indication : Duration
     Successive lane change inhibit period : Duration
 --
-class Lane Configuration Segment, LCS <import:Lane Reconfiguration>
-attributes
-    ID : LCS ID {I}
-    Road segment : Road Segment ID {I}
---
 class Multi Lane Maneuver, MLM
 attributes
     Ego : Ego ID {I, R157}
-    Target lane inside divison {I2, R157}
+    Target lane inside division : Lane Division ID {I2, R157}
     Target lane outside division : Lane Division ID {I2, R157}
     Road segment : Road Segment ID {I2, R157c}
     Direction : Inner Outer
@@ -94,8 +90,6 @@ attributes
 class Traveling Ego Vehicle, EVTRAV
 attributes
     Ego : Ego ID {I, R156}
-    LCS : LCS ID {R158}
-    LCS road segment : Road Segment ID {R158c}
 --
 ///methods
 ///    New lane( inside: Lane Division ID,
@@ -146,9 +140,4 @@ relationships
     1 Multi Lane Maneuver
     Multi Lane Maneuver.Ego -> Traveling Ego Vehicle.Ego
     Multi Lane Maneuver.(Target lane inside division, Target lane outside division, Road segment) -> Driving Lane.(Inside division, Outside division, Road segment)
---
-    R158
-    envelopes path of, 1c Traveling Ego Vehicle
-    is driving through, 1 Lane Configuraton Segment
-    Traveling Ego Vehicle.(LCS, LCS road segment) -> Lane Configuration Segment.(ID, Road segment)
 --
