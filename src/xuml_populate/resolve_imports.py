@@ -96,8 +96,12 @@ def resolve_imports(domain: str, subsystems: dict) -> tuple[list[OwnedElement], 
             if a.get('type') and ha.get('type') and a['type'] != ha['type']:
                 errors.append(f"{where}: attribute [{a['name']}] has type [{a['type']}], "
                               f"but the home class says [{ha['type']}].")
-            if _id_tags(a) and _id_tags(a) != _id_tags(ha):
-                errors.append(f"{where}: identifier tags on attribute [{a['name']}] do not match the home class.")
+            # An import is a partial view (typically just the primary identifier), so it may show
+            # a subset of an attribute's identifier tags, but never one the home class lacks
+            if extra := _id_tags(a) - _id_tags(ha):
+                tags = ', '.join(f"I{n if n > 1 else ''}" for n, _ in sorted(extra))
+                errors.append(f"{where}: attribute [{a['name']}] is tagged {{{tags}}}, "
+                              f"which the home class does not have.")
         _logger.info(f"{where} resolved to subsystem [{src}]")
 
     # Methods and state models belong to the subsystem that defines their class or relationship
