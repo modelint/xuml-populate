@@ -225,7 +225,7 @@ class StateModel:
 
         for s in sm.states:
             if s.state.deletion:
-                break  # There are no transitions out of a deletion state
+                continue  # There are no transitions out of a deletion state
             for t in s.transitions:
                 if t.to_state:
                     # Insert or check event spec signature
