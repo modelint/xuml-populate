@@ -2,18 +2,19 @@ metadata
     Title : R53 / Shaft Multiple Assigner State Machine Diagram
     Author : Leon Starr
     Document ID : mint.elevator3.td.10
-    Modification date : May 12, 2019
-    Version : 3.2.4
+    Modification date : December 16, 2026
+    Version : 3.2.5
     Organization : Model Integration, LLC
     Copyright notice > MIT
     Organization logo > mint
 domain Elevator Management
 relationship R53 / Shaft
-events
+interaction events
     Service requested
+    Transfer completed
+completion events
     No destination
     Transfer created
-    Transfer completed
     Dest change evaluated
 --
 state NO TRANSFER
@@ -21,6 +22,9 @@ activity
     // Waiting for service request
 transitions
     Service requested > Search for new destination
+can't happen
+    Transfer completed
+        There is no Transfer instance in this state, so one cannot complete.
 --
 state Search for new destination
 activity

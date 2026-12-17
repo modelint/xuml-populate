@@ -2,22 +2,23 @@ metadata
     Title : Multi Lane Maneuver State Machine Diagram
     Author : Leon Starr
     Document ID : mint.guidance.ego.td.18a
-    Modification date : Feb 4, 2025
-    Version : 1.0.1
+    Modification date : December 16, 2026
+    Version : 1.0.2
     Organization : Model Integration, LLC / www.modelint.com
     Copyright notice > MIT
     Organization logo > mint
 domain Vehicle Guidance
 class Multi Lane Maneuver
-events
+interaction events
     Get into lane
-    Start maneuver
-    Success
-    Already there
     Lane changed
+    Cannot complete
+completion events
+    Start maneuver
+    Already there
     Lane change in process
     Abort requested
-    Cannot complete
+    Success
 --
 initial transitions
     Get into lane > Set maneuver direction

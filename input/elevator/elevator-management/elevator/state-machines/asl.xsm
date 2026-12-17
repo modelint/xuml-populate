@@ -2,23 +2,24 @@ metadata
     Title : Accessible Shaft Level State Machine Diagram
     Author : Leon Starr
     Document ID : mint.elevator3.td.2
-    Modification date : October 20, 2025
-    Version : 3.3.0
+    Modification date : December 16, 2026
+    Version : 3.3.1
     Organization : Model Integration, LLC
     Copyright notice > MIT
     Organization logo > mint
 domain Elevator Management
 class Accessible Shaft Level
-events
-    All requests cleared
+interaction events
     Stop request
     Floor calling
+    Stop serviced
+    Serviced floor request
+completion events
+    All requests cleared
     Floor call registered
     Stop registered
     Wait for service
     Opposite floor call pending
-    Stop serviced
-    Serviced floor request
     Check stop request
 --
 state NOT REQUESTED
@@ -27,6 +28,12 @@ activity
 transitions
     Stop request > Registering stop
     Floor calling > Registering floor call
+can't happen
+    Stop serviced
+        <Only a requested aslev is serviced> Transfer only sends this signal to a requested
+        ASLEV. So, something is out of sync and horribly wrong if this happens.
+    Serviced floor request
+        <Only a requested aslev is serviced>
 --
 state Registering stop
 activity

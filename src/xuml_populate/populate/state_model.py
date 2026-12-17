@@ -18,7 +18,7 @@ from pyral.transaction import Transaction
 from xuml_populate.populate.actions.aparse_types import SMType, Method_Output_Type
 from xuml_populate.populate.state_activity import StateActivity
 from xuml_populate.config import mmdb
-from xuml_populate.exceptions.mp_exceptions import MismatchedStateSignature, BadStateModelName
+from xuml_populate.exceptions.mp_exceptions import MismatchedStateSignature, BadStateModelName, BadEventResponse
 from xuml_populate.populate.flow import Flow
 from xuml_populate.populate.signature import Signature
 from xuml_populate.populate.activity import Activity
@@ -262,18 +262,35 @@ class StateModel:
                                          Behavior='IGN', Reason="<none_specified>")
                     ])
 
-        # All event specs have been created, now fill in the can't happens
+        # All event specs have been created, now populate the remaining non transition responses.
+        # An event that a state neither transitions on nor ignores can't happen, whether or not that is declared.
+        # A tagged reason is explained once in the file and may be referenced from any state.
+        tagged_reasons = {r.tag: r.explanation for s in sm.states for r in [*s.ignores, *s.cant_happens]
+                          if r.tag and r.explanation}
         for s in sm.states:
             tr_ign_events = set(t.event for t in s.transitions)
+            ignored = {r.event for r in s.ignores}
+            reasons = {}
+            for r in [*s.ignores, *s.cant_happens]:
+                if r.event not in sm.events or r.event in reasons or r.event in tr_ign_events:
+                    msg = (f"State [{s.state.name}] in state model [{self.sm_name}] has an undeclared event or more "
+                           f"than one response for event [{r.event}]")
+                    _logger.error(msg)
+                    raise BadEventResponse(msg)
+                if r.tag and not r.explanation and r.tag not in tagged_reasons:
+                    _logger.warning(f"Reason tag <{r.tag}> in state [{s.state.name}] of state model "
+                                    f"[{self.sm_name}] is never explained")
+                reasons[r.event] = r.explanation or tagged_reasons.get(r.tag)
+            default_reason = "<none_specified>" if not s.state.deletion else "Event cannot happen in deletion state"
             for e in sm.events:
                 if e not in tr_ign_events:
                     Relvar.insert(db=mmdb, tr=tr_SM, relvar='Event Response', tuples=[
                         Event_Response_i(State=s.state.name, Event=e, State_model=self.sm_name, Domain=sm.domain)
                     ])
-                    ch_reason = "<none_specified>" if not s.state.deletion else "Event cannot happen in deletion state"
                     Relvar.insert(db=mmdb, tr=tr_SM, relvar='Non Transition', tuples=[
                         Non_Transition_i(State=s.state.name, Event=e, State_model=self.sm_name, Domain=sm.domain,
-                                         Behavior='CH', Reason=ch_reason)
+                                         Behavior='IGN' if e in ignored else 'CH',
+                                         Reason=reasons.get(e) or default_reason)
                     ])
 
         Transaction.execute(db=mmdb, name=tr_SM)

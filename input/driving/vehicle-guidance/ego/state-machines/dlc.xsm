@@ -2,40 +2,41 @@ metadata
     Title : Driving Lane Change State Machine Diagram
     Author : Leon Starr
     Document ID : mint.guidance.ego.td.3a
-    Modification date : Feburary 2, 2025
-    Version : 5.3.1
+    Modification date : December 17, 2026
+    Version : 5.3.2
     Organization : Model Integration, LLC / www.modelint.com
     Copyright notice > MIT
     Organization logo > mint_tri
 domain Vehicle Guidance
 class Driving Lane Change
-events
+interaction events
+    Shift lane
+    Target lane open
     Abort
-    Adequate indication
-    Cancel precross
+    Target lane closed
     Crossing
     Crossing completed
+    In source lane
+    Lane change timeout
+    Target opening timeout
+    Adequate indication
     Crossing timeout
+    Indication complete
+    Inhibit released
+completion events
+    Cancel precross
     Delayed lane change
     Escape ok
     Failed
     In target lane
     In wrong lane
-    Indication complete
     Inhibit
-    Inhibit released
-    In source lane
-    Lane change timeout
     Lingering cross
     Returning to lane
-    Shift lane
     Stay in lane
-    Target lane closed
-    Target lane open
     Target lane monitoring stopped
-    Target opening timeout
-    Wait for next opportunity
     Unsafe crossing
+    Wait for next opportunity
 --
 initial transitions
     Shift lane > Start monitoring target lane
@@ -65,6 +66,25 @@ transitions
     Target opening timeout > Target lane unavailable
     Abort > Abort before entry
     Lane change timeout > Timeout before entry
+ignore
+    Adequate indication
+        <Canceled delay> We can safely ignore a delayed event arriving after it has been canceled.
+can't happen
+    Target lane closed
+        <No consecutive repeats> Coordination with the external source should be configured to
+        ensure that we can't get two consecutive events of this particular event. So, if we got an
+        open here, it means that it wasn't previously which is really bad, since we shouldn't have
+        gotten into this state in the first place. (Make sure the domain operations/class methods
+        are properly specified/translated)
+    Crossing completed
+        <Still in source lane> We must be in the source lane upon entry to this state. If we get
+        this event before a Crossing event, then something is wrong.
+    In source lane <Still in source lane>
+    Crossing timeout
+        <Delay not yet requested> Delayed event could not have been requested before entering this
+        state.
+    Indication complete <Delay not yet requested>
+    Inhibit released <Delay not yet requested>
 --
 state INTENT PREINDICATION
 activity
@@ -78,6 +98,15 @@ transitions
     Crossing > Flag unsafe lane change
     Lane change timeout > Not enough time during preindication
     Abort > Abort during preindication
+ignore
+    Target opening timeout <Canceled delay>
+can't happen
+    Target lane open <No consecutive repeats>
+    Crossing completed <Still in source lane>
+    In source lane <Still in source lane>
+    Crossing timeout <Delay not yet requested>
+    Indication complete <Delay not yet requested>
+    Inhibit released <Delay not yet requested>
 --
 state PRE CROSS MANEUVER
 activity
@@ -90,6 +119,21 @@ transitions
     Lane change timeout > Lane change timed out after preindication
     Crossing timeout > Cancel delayed cross
     Abort > Abort during precross
+ignore
+    Target opening timeout <Canceled delay>
+can't happen
+    Target lane open
+        It had to be open to get us into this state, and if it closes, we leave the state. A second
+        open may indicate a problem in the interface domain operations or a class method.
+    Crossing completed
+        <Crossing comes first> Causality. A crossing event must always precede an 'in the source
+        lane' event.
+    In source lane <Crossing comes first>
+    Adequate indication
+        <Delay already resolved> This delayed event was canceled or expired before entering this
+        state.
+    Indication complete <Delay not yet requested>
+    Inhibit released <Delay not yet requested>
 --
 state CROSSING
 activity
@@ -99,6 +143,21 @@ transitions
     Target lane closed > Aborted crossing
     Abort > Aborted crossing
     Lane change timeout > Stalled crossing
+ignore
+    Target lane open
+        We may have started crossing while the target lane was closed. That has already been flagged as
+        an unsafe lane change, so we can just ignore this event at this point.
+    Target opening timeout <Canceled delay>
+can't happen
+    Crossing
+        We already got the crossing event. It is an error if the source of this event sends more
+        than one prior to initiating another lane change or aborting somehow.
+    In source lane
+        We should end up in the target lane unless we are forced to return in which case we would
+        have gotten an abort or return to source lane first.
+    Adequate indication <Delay already resolved>
+    Indication complete <Delay not yet requested>
+    Inhibit released <Delay not yet requested>
 --
 state Stop monitoring target lane
 activity
@@ -117,6 +176,20 @@ transitions
     Lane change timeout > Flag delayed maneuver postindication
     Crossing > Cross during postindication
     Abort > Post crossing abort
+ignore
+    Target opening timeout <Canceled delay>
+    Crossing timeout <Canceled delay>
+can't happen
+    Target lane open
+        <Lane monitoring stopped> Target lane monitoring has been stopped, so this event cannot
+        arrive in this state.
+    Target lane closed <Lane monitoring stopped>
+    Crossing completed
+        <Already received> We already got that event (duplicates should be screened out).
+    In source lane
+        <Aborted crossing only> We can only end up in the source lane via an aborted crossing.
+    Adequate indication <Delay already resolved>
+    Inhibit released <Delay not yet requested>
 --
 state Start inhibit phase
 activity
@@ -134,6 +207,16 @@ transitions
     Lane change timeout > Flag delayed maneuver inhibit successive
     Abort > Inhibit preemption
     Crossing > Cross during successive lane change inhibit period
+ignore
+    Target opening timeout <Canceled delay>
+    Crossing timeout <Canceled delay>
+can't happen
+    Target lane open <Lane monitoring stopped>
+    Target lane closed <Lane monitoring stopped>
+    Crossing completed <Already received>
+    In source lane <Aborted crossing only>
+    Adequate indication <Delay already resolved>
+    Indication complete <Delay already resolved>
 --
 state Verify lane
 activity
@@ -259,6 +342,25 @@ activity
     // Waiting for return to complete
 transitions
     In source lane > Back in source lane
+ignore
+    Abort
+        As an abort is effectively in process we can safely ignore this event.
+    Crossing completed
+        This is a lingering event that may have happened at the same time as an abort or target lane
+        closed. We can safely discard it since we are waiting to find out if we are in the source
+        lane.
+    Lane change timeout <Canceled delay>
+    Target opening timeout <Canceled delay>
+    Crossing timeout <Canceled delay>
+can't happen
+    Target lane open <Lane monitoring stopped>
+    Target lane closed <Lane monitoring stopped>
+    Crossing
+        If we are in this state, we know that crossing was never completed. So, at worst, the next
+        event should be a lingering 'Crossing completed'.
+    Adequate indication <Delay already resolved>
+    Indication complete <Delay not yet requested>
+    Inhibit released <Delay not yet requested>
 --
 state Cancel precross
 activity
