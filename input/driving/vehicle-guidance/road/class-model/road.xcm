@@ -2,9 +2,9 @@ metadata
     Title : Road Subsystem / Vehicle Guidance Domain
     Author : Leon Starr
     Document ID : mint.aumovio.guidance.road.td.1a
-    Version : 0.3.1
+    Version : 0.3.2
     /// Creation date : December 8, 2026
-    Modification date : December 15, 2026
+    Modification date : December 18, 2026
     Organization : Model Integration, LLC / www.modelint.com
     Organization logo > mint
 domain Vehicle Guidance, VG
@@ -110,8 +110,8 @@ relationships
     Lane Division.Road segment -> Road Segment.ID
 --
     R21
-    is outside adjacent to, Mc Lane Division
     is inside adjacent to, Mc Lane Division
+    is outside adjacent to, Mc Lane Division
     1 Lane
     Lane.(Inside division, Road segment) -> Lane Division.(ID, Road segment)
     Lane.(Outside division, Road segment) -> Lane Division.(ID, Road segment)

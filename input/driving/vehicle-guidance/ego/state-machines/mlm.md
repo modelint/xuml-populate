@@ -1,6 +1,6 @@
 # Multi Lane Maneuver
 
-*Multi Lane Maneuver State Machine Diagram — version 1.0.2, December 16, 2026*
+*Multi Lane Maneuver State Machine Diagram — version 1.0.3, December 18, 2026*
 
 <!-- generated from mlm.xsm - do not edit -->
 

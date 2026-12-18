@@ -1,0 +1,33 @@
+diagram class
+notation Starr
+presentation default
+orientation landscape
+color peach
+sheet A1
+padding l600 b200
+frame Model Integration Diagram
+frame_presentation default
+nodes
+    Road 4,1
+    Road Edge 1,4
+    Road Segment 4,4
+    Left Road Edge 2,3
+    Right Road Edge 2,5
+    Lane Division 6-7,3-4
+    Lane 10,3
+    Bidirectional Lane 9-10,5
+    Unidirectional Lane 11,5
+    Non Driving Lane 13,4
+    Driving Lane 13,6
+connectors
+    +R1 : +/2 l|Road Segment : +/2 r*|Road
+    -R10 : t|Unidirectional Lane { b|Non Driving Lane, b|Driving Lane : L12 }
+    -R15 : t|Road Edge { b|Left Road Edge, b|Right Road Edge }
+    -R19 : r|Lane { l|Unidirectional Lane, l|Bidirectional Lane }
+    -R20 : +/2 b+1|Lane Division : +/1 t*|Road Segment
+    +R21.3+1 : -/2 l+2|Lane Division : +/2 t-2|Lane Division, b|Lane : L3R-1 L7R+2
+    -R22.2 : +/2 l|Lane : +/1 l+2|Road Segment : L2
+    +R23 : -/2 t|Right Road Edge : -/2 r-2|Road Segment
+    -R24 : -/2 t|Left Road Edge : -/2 l-2|Road Segment
+    -OR37.2 : -/1 l-2|Lane Division : -/1 b-2|Lane Division : L3R-3 L6R-2
+    +R41.2 : -/1 r|Road Edge : +/1 r|Lane Division : L6

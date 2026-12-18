@@ -2,8 +2,8 @@ metadata
     Title : Multi Lane Maneuver State Machine Diagram
     Author : Leon Starr
     Document ID : mint.guidance.ego.td.18a
-    Modification date : December 16, 2026
-    Version : 1.0.2
+    Modification date : December 18, 2026
+    Version : 1.0.3
     Organization : Model Integration, LLC / www.modelint.com
     Copyright notice > MIT
     Organization logo > mint
@@ -31,13 +31,14 @@ activity
     // inside if the number is greater, otherwise to the outside.  If they are equal then we just quit and declare success.
 
     ego dl .= /R157/Traveling Ego Vehicle/R151/Driving Lane
-    ego pos .= ego dl/R10/R19/R21/is the inside boundary of lane/Lane Division.Position
+    ego pos = ego dl/R10/R19/R21/is inside adjacent to/Lane Division.Position
 
     target dl .= /R157/Driving Lane
-    target pos .= target dl/R10/R19/R21/is the inside boundary of lane/Lane Division.Position
+    target pos = target dl/R10/R19/R21/is inside adjacent to/Lane Division.Position
 
-    target  pos == ego pos? Already there -> me : {
-        target pos > ego  pos ? Direction = .outer : .inner
+    target pos == ego pos? Already there -> me : {
+        target pos > ego pos? Direction = _inner :
+            Direction = _outer
         Start maneuver -> me
     }
 transitions
@@ -77,12 +78,9 @@ transitions
 --
 state Successful multi lane maneuver !*
 activity
-    waiting ela .= ELA(1)
-    waiting ela? Successful multi lane change -> waiting ela
     PANEL.Indicate ( direction: Turn direction )
 --
 state Unsuccessful multi lane maneuver !*
 activity
-    waiting ela .= ELA(1)
-    waiting ela? Unsuccessful multi lane change -> waiting ela
+    // The desired lane was not reached, no action required
 --
