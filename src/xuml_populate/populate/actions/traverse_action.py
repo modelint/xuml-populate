@@ -308,8 +308,24 @@ class TraverseAction:
             Hop_i(Number=number, Path=self.name, Domain=self.domain, Rnum=rnum, Class_step=to_class)
         ])
 
-    def to_superclass_hop(self):
+    def to_superclass_hop(self, *, number: int, rnum: str, to_class: str):
+        """
+
+        Args:
+            number:  Hop number
+            rnum: Rnum
+            to_class: Superclass name
+        """
         _logger.info("ACTION:Traverse - Populating a to superclass hop")
+        Relvar.insert(db=mmdb, tr=tr_Traverse, relvar='To Superclass Hop', tuples=[
+            To_Superclass_Hop_i(Number=number, Path=self.name, Domain=self.domain)
+        ])
+        Relvar.insert(db=mmdb, tr=tr_Traverse, relvar='Generalization Hop', tuples=[
+            Generalization_Hop_i(Number=number, Path=self.name, Domain=self.domain)
+        ])
+        Relvar.insert(db=mmdb, tr=tr_Traverse, relvar='Hop', tuples=[
+            Hop_i(Number=number, Path=self.name, Domain=self.domain, Rnum=rnum, Class_step=to_class)
+        ])
 
     def to_subclass_hop(self, *, number: int, rnum: str, to_class: str):
         """
@@ -416,9 +432,17 @@ class TraverseAction:
             self.name += self.class_cursor + '/'
             return
         else:
-            # # Superclass to subclass
+            # Subclass to superclass
+            # There is only one superclass, so naming it in the path is optional: /R10/R19 or /R10/Super/R19
+            # If it is named, we advance so that it isn't processed as a separate hop
+            next_hop = self.path.hops[self.path_index + 1]
+            if type(next_hop).__name__ == 'N_a' and next_hop.name == super_class:
+                self.path_index += 1
             self.class_cursor = super_class
-            self.to_superclass_hop()
+            self.hops.append(
+                Hop(hoptype=self.to_superclass_hop, to_class=self.class_cursor, rnum=self.rel_cursor)
+            )
+            self.name += self.class_cursor + '/'
             return
 
     def hop_association(self, refs: List[Dict[str, str]]):
@@ -487,8 +511,11 @@ class TraverseAction:
                 if next_hop.name == from_class:
                     self.class_cursor = from_class
                     # Update multiplicity
-                    # First check multiplicity on to_class perspective (same as ref)
-                    R = f"Rnum:<{self.rel_cursor}>, Domain:<{self.domain}>, Side:<{ref}>"
+                    # There is an association class instance for each instance on the other side of the association.
+                    # The perspective on the ref side views the class we are hopping from, so we want the
+                    # multiplicity of the opposite perspective
+                    opposite_side = 'P' if ref == 'T' else 'T'
+                    R = f"Rnum:<{self.rel_cursor}>, Domain:<{self.domain}>, Side:<{opposite_side}>"
                     persp_r = Relation.restrict(db=mmdb, relation='Perspective', restriction=R)
                     if not persp_r.body:
                         msg = f"Hopping T/P association with no perspective at {self.activity.activity_path}"
@@ -501,7 +528,9 @@ class TraverseAction:
                     input_mult = self.mult  # Save this to remember the input mult before the hop
 
                     # Set multiplicity based on the perspective
-                    self.mult = MaxMult.ONE if persp_r.body[0]['Multiplicity'] == '1' else MaxMult.MANY
+                    # If we are already at M, it stays M since each instance of the set makes the hop
+                    if self.mult == MaxMult.ONE:
+                        self.mult = MaxMult.ONE if persp_r.body[0]['Multiplicity'] == '1' else MaxMult.MANY
 
                     # If multiplicity has been set to 1, but associative multiplicity is M, we need to set it as M
                     R = f"Rnum:<{self.rel_cursor}>, Domain:<{self.domain}>, Class:<{self.class_cursor}>"
@@ -535,6 +564,16 @@ class TraverseAction:
                     other_participating_class = other_ref[0]['To_class']
                     if next_hop.name == other_participating_class:
                         self.class_cursor = next_hop.name
+                        # Update multiplicity using the perspective that views the class we are hopping to
+                        # If we are already at M, it stays M since each instance of the set makes the hop
+                        R = f"Rnum:<{self.rel_cursor}>, Domain:<{self.domain}>, Side:<{other_ref_name}>"
+                        persp_r = Relation.restrict(db=mmdb, relation='Perspective', restriction=R)
+                        if not persp_r.body:
+                            msg = f"Hopping T/P association with no perspective at {self.activity_path}"
+                            _logger.error(msg)
+                            raise IncompleteActionException(msg)
+                        if self.mult == MaxMult.ONE:
+                            self.mult = MaxMult.ONE if persp_r.body[0]['Multiplicity'] == '1' else MaxMult.MANY
                         self.name += self.class_cursor + '/'
                         self.hops.append(
                             Hop(hoptype=self.straight_hop, to_class=other_participating_class, rnum=self.rel_cursor)
@@ -574,6 +613,25 @@ class TraverseAction:
                 # The next hop needs to be a perspective
                 self.resolve_perspective(phrase=next_hop.name)
                 return
+
+    def hop_from_assoc_class(self, phrase: str, side: str, viewed_class: str):
+        """
+        Hop from an association class to the participating class viewed by a perspective
+
+        The phrase is included in the path name since, in a reflexive association, the class name alone does not
+        distinguish one perspective from the other.
+
+        :param phrase: Perspective phrase text
+        :param side: Perspective side (T or P)
+        :param viewed_class: The participating class reached by the hop
+        """
+        # Each association class instance refers to exactly one instance on each side, so multiplicity is unchanged
+        self.class_cursor = viewed_class
+        self.name += phrase + '/' + viewed_class + '/'
+        self.hops.append(
+            FromAsymAssocHop(hoptype=self.from_asymmetric_association_class, to_class=viewed_class,
+                             rnum=self.rel_cursor, side=side)
+        )
 
     def resolve_perspective(self, phrase: str) -> bool:
         """
@@ -623,13 +681,13 @@ class TraverseAction:
                 if symmetry == 1:
                     self.from_symmetric_association_class(rnum=rnum)
                 else:
-                    self.from_asymmetric_association_class(side=side)
+                    self.hop_from_assoc_class(phrase=phrase, side=side, viewed_class=viewed_class)
                 return True  # From assoc class hop populated
         else:  # Non-reflexive association (non-circular hop)
             # We are either hopping from the association class to a viewed class or
             # from the other participating class to the viewed class
             if self.is_assoc_class(cname=self.class_cursor, rnum=rnum):
-                self.from_asymmetric_association_class(side=side)
+                self.hop_from_assoc_class(phrase=phrase, side=side, viewed_class=viewed_class)
             else:
                 self.class_cursor = viewed_class
                 # TODO: Supply params below

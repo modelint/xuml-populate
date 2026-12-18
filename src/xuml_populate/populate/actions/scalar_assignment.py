@@ -76,6 +76,34 @@ class ScalarAssignment:
             _logger.error(msg)
             raise ActionException(msg)
 
+    def enum_type(self, lhs_output) -> str | None:
+        """
+        An enum value doesn't specify its own type, so we get it from the LHS element it is assigned to.
+
+        Args:
+            lhs_output: A parsed LHS output, either an attribute or a flow with an optional explicit type
+
+        Returns:
+            Name of the explicit type or the type of the attribute, None if there is neither
+        """
+        if type(lhs_output).__name__ == 'Qualified_Name_a':
+            # Attribute of the instance in a labeled flow
+            attr_name = lhs_output.aname
+            flows = Flow.find_labeled_ns_flow(name=lhs_output.cname, anum=self.anum, domain=self.domain) \
+                if lhs_output.cname else []
+            class_name = flows[0].tname if len(flows) == 1 else None
+        else:
+            if lhs_output.exp_type:
+                return lhs_output.exp_type.name
+            # Attribute of the executing instance, if any
+            attr_name = lhs_output.name.name
+            class_name = self.input_instance_flow.tname if self.input_instance_flow else None
+        if not class_name:
+            return None
+        R = f"Name:<{attr_name}>, Class:<{class_name}>, Domain:<{self.domain}>"
+        attribute_r = Relation.restrict(db=mmdb, relation="Attribute", restriction=R)
+        return attribute_r.body[0]['Scalar'] if attribute_r.body else None
+
     def process(self) -> Boundary_Actions:
         """
         Given a parsed scalar assignment consisting of an LHS and an RHS, populate each component action
@@ -104,10 +132,13 @@ class ScalarAssignment:
         # There may be multiple expressions, each producing one or more scalar flows on the rhs
         # We will later ensure that there are an equal number of flow outputs on the lhs so they match up
         rhs_input_flows = []  # Each rhs flow producing scalar flow to be fed into a corresponding lhs flow
-        for rhs_expr in rhs:
+        for count, rhs_expr in enumerate(rhs):
+            expr_type = cast_type
+            if type(rhs_expr).__name__ == 'Enum_a' and len(lhs) == len(rhs):
+                expr_type = self.enum_type(lhs[count])
             # Populate the expression and obtain the boundary actions and one or more output scalar flows
             se = ScalarExpr(expr=rhs_expr, input_instance_flow=self.input_instance_flow, activity=self.activity,
-                            cast_type=cast_type, bpart=boolean_partition)
+                            cast_type=expr_type, bpart=boolean_partition)
             bactions, scalar_flows = se.process()
             self.initial_actions.update(bactions.ain)
             self.final_actions.update(bactions.aout)

@@ -146,6 +146,16 @@ class ScalarExpr:
                 svalue_output = Flow.populate_scalar_flow(scalar_type="Boolean", anum=self.anum, domain=self.domain,
                                                           value=sexpr.upper(), label=None)
                 return [svalue_output]
+            case 'Enum_a':  # An enum value such as _up
+                # The value alone doesn't tell us its type, so it must be supplied by the context
+                if not self.cast_type:
+                    msg = (f"Cannot determine the type of enum value _{sexpr.value.name} "
+                           f"at {self.activity.activity_path}")
+                    _logger.error(msg)
+                    raise ActionException(msg)
+                evalue_output = Flow.populate_scalar_flow(scalar_type=self.cast_type, anum=self.anum,
+                                                          domain=self.domain, value=sexpr.value.name, label=None)
+                return [evalue_output]
             case 'INST_PROJ_a':
                 action_input = self.component_flow
                 iset_type = type(sexpr.iset).__name__

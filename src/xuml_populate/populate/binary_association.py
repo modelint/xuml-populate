@@ -43,9 +43,17 @@ class BinaryAssociation:
         self.t_side = record.get('t_side')
         self.p_side = record.get('p_side')
         self.ref1 = record.get('ref1')
+        self.ref2 = record.get('ref2')  # Supplied only for an associative binary
+        if self.ref2 and self.t_side['cname'] != self.p_side['cname']:
+            # The T reference (ref1) must target the class viewed by the T perspective, and likewise for P.
+            # The modeler may specify the two references in either order, so match them up by class.
+            # In a reflexive association both classes are the same, so there we must rely on the order:
+            # first phrase with first reference, second phrase with second reference
+            if (self.ref1['target']['class'] == self.p_side['cname'] and
+                    self.ref2['target']['class'] == self.t_side['cname']):
+                self.ref1, self.ref2 = self.ref2, self.ref1
         self.ref1_source = None if not self.ref1 else self.ref1['source']
         self.ref1_target = None if not self.ref1 else self.ref1['target']
-        self.ref2 = record.get('ref2')  # Supplied only for an associative binary
         self.ref2_source = None if not self.ref2 else self.ref2['source']
         self.ref2_target = None if not self.ref2 else self.ref2['target']
         self.assoc_cname = record.get('assoc_cname')
