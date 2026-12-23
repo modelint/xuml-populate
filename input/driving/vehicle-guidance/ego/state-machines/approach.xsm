@@ -1,0 +1,69 @@
+metadata
+    Title : Approach State Machine Diagram
+    Author : Leon Starr
+    Document ID : mint.tri.guidance.ego.td.31
+    /// Creation date : December 22, 2026
+    Modification date : December 23, 2026
+    Version : 0.2.0
+    Organization : Model Integration, LLC / www.modelint.com
+    Copyright notice > MIT
+    Organization logo > mint
+domain Vehicle Guidance
+class Approach
+interaction events
+    Go
+    Successful traversal
+    Failed traversal
+completion events
+    Traversal requested
+--
+state SELECTED
+activity
+    // Approach to the target lane has been selected.
+    // The selection process is out of scope for this demo.
+    // If we expand the scope, each subclass of Approach would have applied
+    // its own criteria to select the target lane before reaching this state.
+    // If approaching an intersection, for example, an appropriate signalized entrance lane
+    // would have been selected where the go/stop signal status would be monitored during
+    // attempted traversal to that lane.
+transitions
+    Go > Request traversal // proceed with the lane maneuver traversal
+--
+state Request traversal
+activity
+    // Tell the Traveling Ego Vehicle to get into the target lane and
+    // proceed to the next state
+
+    target lane .= /R180/Driving Lane
+
+    Get into lane(
+        inside: target lane.inside,
+        outside: target lane.outside
+    ) -> Traveling Ego Vehicle(1)
+
+    Traversal requested -> me
+transitions
+    Traversal requested > TRAVERSAL IN PROGRESS
+--
+state TRAVERSAL IN PROGRESS
+activity
+    // For this demo we just wait for the traversal outcome.
+    //
+    // In an expanded scope, a sequence of state transitions defined in the Approach subclass
+    // would monitor and react to conditions relevant while the lane traversal is in progress
+transitions
+    Successful traversal > COMPLETED
+    Failed traversal > CHANGE APPROACH
+--
+state COMPLETED
+activity
+    // State entry implicitly indicated to the process running this demo
+    // and we terminate in this state
+transitions
+--
+state CHANGE APPROACH
+activity
+    // State entry implicitly indicated to the process running this demo
+    // and we terminate in this state
+transitions
+--

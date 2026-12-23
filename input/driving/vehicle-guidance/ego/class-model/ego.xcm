@@ -2,9 +2,9 @@ metadata
     Title : Ego Vehicle Subsystem / Vehicle Guidance Domain
     Author : Leon Starr
     Document ID : mint.aumovio.ego.td.1
-    Version : Version 0.2.0
+    Version : Version 0.3.0
     /// Creation date : December 8, 2026
-    Modification date : December 12, 2026
+    Modification date : December 23, 2026
     Organization : Model Integration, LLC / www.modelint.com
     Organization logo > mint
 domain Vehicle Guidance, VG
@@ -17,6 +17,17 @@ attributes
     Road segment : Road Segment ID {I2, R151}
     /Inner division traversable : Boolean = false
     /Outer division traversable : Boolean
+--
+class Approach
+attributes
+    ID : Approach ID {I}
+--
+class Approach Lane
+attributes
+    ID : Approach ID {I, R180}
+    Inside division : Lane Division ID {I2, R180}
+    Outside division : Lane Division ID {I2, R180}
+    Road segment : Road Segment ID {I2, R180}
 --
 class Driving Lane, DL <import:Road>
 attributes
@@ -140,4 +151,11 @@ relationships
     1 Multi Lane Maneuver
     Multi Lane Maneuver.Ego -> Traveling Ego Vehicle.Ego
     Multi Lane Maneuver.(Target lane inside division, Target lane outside division, Road segment) -> Driving Lane.(Inside division, Outside division, Road segment)
+--
+    R180
+    wants to enter, 1c Driving Lane
+    is desired entrance for, 1c Approach
+    1 Approach Lane
+    Approach Lane.ID -> Approach.ID
+    Approach Lane.(Inside division, Outside division, Road Segment) -> Driving Lane.(Inside division, Outside division, Road segment)
 --

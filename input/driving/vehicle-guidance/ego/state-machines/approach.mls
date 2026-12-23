@@ -1,0 +1,20 @@
+diagram state machine
+notation xUML
+presentation default
+orientation landscape
+sheet A2
+color nickel
+padding b300 l200
+frame Model Integration Diagram
+frame_presentation default
+nodes
+    SELECTED 9,3
+    Request traversal 6,3
+    TRAVERSAL IN PROGRESS 3,3
+    COMPLETED 1,4
+    CHANGE APPROACH 1,2
+connectors
+    +Go : b|SELECTED : t*|Request traversal
+    +Traversal requested : b|Request traversal : t*|TRAVERSAL IN PROGRESS
+    +Failed traversal : l|TRAVERSAL IN PROGRESS : t|CHANGE APPROACH
+    +Successful traversal : r|TRAVERSAL IN PROGRESS : t|COMPLETED
