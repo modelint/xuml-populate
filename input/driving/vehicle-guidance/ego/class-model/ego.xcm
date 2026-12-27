@@ -2,21 +2,40 @@ metadata
     Title : Ego Vehicle Subsystem / Vehicle Guidance Domain
     Author : Leon Starr
     Document ID : mint.aumovio.ego.td.1
-    Version : Version 0.3.0
+    Version : Version 0.3.1
     /// Creation date : December 8, 2026
-    Modification date : December 23, 2026
+    Modification date : December 27, 2026
     Organization : Model Integration, LLC / www.modelint.com
     Organization logo > mint
 domain Vehicle Guidance, VG
 subsystem Ego Vehicle, EGO 150-199
 class Active Driving Lane, ADL
+description
+The Driving Lane currently and likely to remain occupied by a Traveling Ego Vehicle is considered the ‘active’
+Driving Lane. During a lane change, the Ego Vehicle will have switched active lanes such that only one is active at
+a time even if both the source and target Driving Lanes are partially occupied. That’s where
+the ‘is likely to remain occupied’ characteristic comes in.
+There are many heuristics that can resolve this transition point.
+All of them, however, must ‘pick a lane’ such that we consider one the active lane at any given point in time.
+identifiers
+Since there can exist, at most one instance of Ego Vehicle, it stands to reason that either reference,
+given a value (or pair of values) will yield exactly zero or one instance. And it turns out that identifier #2
+is particularly helpful for enforcing a key relationship constraint.
 attributes
     Ego : Ego ID {I, R151}
     Current lane inside division : Lane Division ID {I2, R151}
     Current lane outside division : Lane Division ID {I2, R151}
     Road segment : Road Segment ID {I2, R151}
     /Inner division traversable : Boolean = false
+    --
+    Whether or not it is legally and physically possible to cross the Lane Division. This is based on the current
+    Division Transition to the front inside of the Ego Vehicle. True if Soft Division and Soft Division.Passing ok
+    is True, otherwise, false.
+    --
     /Outer division traversable : Boolean
+    --
+    Same as the derivation for _Inner division traversable_.
+    --
 --
 class Approach
 attributes
@@ -61,14 +80,58 @@ attributes
     Mass : Mass
 --
 class Lane Change Behavior Specification, LCBS
+description
+This component of the Ego Personality defines configurable parameters relevant
+to making a Lane Change. At present, only Driving Lane Change behavior is being
+considered. Some of these parameters should be relevant to other types of lane
+change, however.
+<lane-change-behavior-specification-10.png>
 attributes
     Personality : Personality Name {I, R154}
     Max wait for open space : Duration
+    --
+    When attempting a Driving Lane Change or similar maneuver, this is the
+    maximum amount of time to wait for a target Driving Lane to yield a feasible,
+    safe opening in traffic where the Ego Vehicle may insert itself in that target
+    lane. If this period expires, the Driving Lane Change will be aborted, and
+    possibly attempted again at some future point in time.
+    --
     Max maneuver duration : Duration
+    --
+    During a Driving Lane Change, this is the maximum amount of time from the
+    end of the advance indication interval (adequate advance turn signal
+    indication) to the completion of the physical maneuver where the Ego Vehicle is
+    aligned in the target Driving Lane.
+    --
     Max lane change duration : Duration
+    --
+    The maximum time it should take to get into the target lane once maneuvering
+    begins from the source lane.
+    --
     Min advance indication : Duration
+    --
+    The minimum time interval where the turn signal is continuously on, indicating
+    in the direction of the target Driving Lane in a Driving Lane Change,
+    prior to any physical maneuver toward that target lane.
+    --
     Min complete indication : Duration
+    --
+    The minimum time interval where the turn signal remains on after crossing into
+    the target lane before being turned off.
+    --
     Successive lane change inhibit period : Duration
+    --
+    After a successful Driving Lane Change, the Ego Vehicle must wait for at least
+    this period of time before attempting another Driving Lane Change. The term
+    “must” presumes that we maintain our definition of a Driving Lane Change. In
+    the case of an assistive/supervisory autonomous product, where the human driver
+    chooses to preempt the current Driving Lane Change either terminates with a
+    logged error or assistive automation may forcefully delay the maneuver. In the
+    case of either assitive or fully automated behavior, imminent danger of some
+    type may abort the Driving Lane Change and trigger a different behavior, in
+    which case the specified inhibit period is rendered moot. In other words, the
+    “must” provision presumes that the Driving Lane Change behavior remains intact.
+    --
 --
 class Multi Lane Maneuver, MLM
 attributes
@@ -114,6 +177,28 @@ relationships
     1 On Road Ego Vehicle
     On Road Ego Vehicle.Ego -> Ego Vehicle.ID
     On Road Ego Vehicle.Road -> Road.ID
+    --
+    At a given point in time, the Ego Vehicle may or may not be on the Road.
+    Our vehicle could be in a parking lot, in a driveway or in the middle of a grassy field. Numerous constraints
+    apply to an Ego Vehicle only when it is, in fact, on a Road somewhere, so we need to recognize and carefully
+    distinguish when this is in fact the case. This frees us up to make different rules to constrain vehicle behavior
+    when the Ego Vehicle is in a non-road environment.
+
+    An Ego Vehicle cannot simultaneously drive on multiple Roads. This is largely due to the way that Road
+    is defined. For example, a Road may have multiple map designations. So the fact that we are on “Highway 1”,
+    which is also “CA-1” which is also the “Pacific Coast Highway” constitutes a single Road with multiple
+    designations and not three distinct Roads. What about turning through an Intersection?
+    At some, possibly arbitrary, point in the turn we must decide that the Ego Vehicle has left
+    one Road and entered the other. But at no point in time will we consider the Ego Vehicle to be on both
+    Roads simultaneously. (Note that not all intersection turns involve leaving the current Road!)
+
+    A Road may be detected by the Ego Vehicle even though the Ego Vehicle is not driving on it: an intersecting
+    Road up ahead, for example.
+
+    It is true that a Road may be simultaneously driven by multiple automated vehicles, but the term “Ego” is
+    critical. By definition, there is only one Ego Vehicle, ourself, and therefore we either are or are not
+    driving on a given Road. Thus, a Road is being driven on at most one Ego Vehicle.
+    --
 --
     R151
     is current path of travel for, 1c Traveling Ego Vehicle
@@ -128,6 +213,23 @@ relationships
     1 Driving Lane Change
     Driving Lane Change.Ego -> Multi Lane Maneuver.Ego
     Driving Lane Change.(Target lane inside division, Target lane outside division, Road segment) -> Driving Lane.(Inside division, Outside division, Road segment)
+    --
+    Once initiated, a Multi Lane Maneuver targets an initial Driving Lane destination. This process keeps repeating
+    until the final target is attained, at which point the maneuver no longer exists. So throughout a
+    Multi Lane Maneuver's existence, there is always a target lane to get into (traverse).
+
+    At any point in time, a given Driving Lane may or may not be the target of a Multi Lane.
+
+    Constraints
+
+    The Driving Lane.Target lane inside division value matches a /R152/R151/OR34/Driving Lane Order.Inside division
+    value one rank in either ascending or descending order.
+
+    <R152-10.png>
+
+    The Driving Lane.Target outside division value matches a /R152/R151/OR34/Driving Lane Order.Outside division
+    value one rank in either ascending or descending order.
+    --
 --
     R153
     behavior is tuned by, 1 Personality
@@ -151,11 +253,29 @@ relationships
     1 Multi Lane Maneuver
     Multi Lane Maneuver.Ego -> Traveling Ego Vehicle.Ego
     Multi Lane Maneuver.(Target lane inside division, Target lane outside division, Road segment) -> Driving Lane.(Inside division, Outside division, Road segment)
+    --
+    Only one Multi Lane Maneuver may be executed at a time by a Traveling Ego
+    Vehicle. So either the vehicle wants to traverse toward some target Driving
+    Lane or it doesn’t.
+
+    Any given Driving Lane may or may not be the ultimate target of a Multi Lane
+    Change maneuver at a given time.
+
+    Notice that a Multi Lane Maneuver can only exist if an ultimate destination
+    Driving Lane has been selected.
+    <R157-10.png>
+
+    Constraints
+
+    Road segment == /R157/Traveling Ego Vehicle/R151/Active Driving Lane.Road segment
+
+    We can only change to a Driving Lane within the same Road Segment
+    --
 --
     R180
     wants to enter, 1c Driving Lane
     is desired entrance for, 1c Approach
     1 Approach Lane
     Approach Lane.ID -> Approach.ID
-    Approach Lane.(Inside division, Outside division, Road Segment) -> Driving Lane.(Inside division, Outside division, Road segment)
+    Approach Lane.(Inside division, Outside division, Road segment) -> Driving Lane.(Inside division, Outside division, Road segment)
 --
