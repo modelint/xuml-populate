@@ -27,7 +27,7 @@ activity
 transitions
     Get into lane > Set destination
 --
-state Set destination( inside : Lane Division ID, outside : Lane Division ID , road segment : Road Segment ID )
+state Set destination( inside : Lane Division ID, outside : Lane Division ID, road segment : Road Segment ID )
 activity
     // Get our active and target driving lanes
     active dl .= /R151/Active Driving Lane
