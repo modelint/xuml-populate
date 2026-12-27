@@ -37,8 +37,9 @@ activity
     target lane .= /R180/Driving Lane
 
     Get into lane(
-        inside: target lane.inside,
-        outside: target lane.outside
+        inside: target lane.Inside division,
+        outside: target lane.Outside division,
+        road segment: target lane.Road segment
     ) -> Traveling Ego Vehicle(1)
 
     Traversal requested -> me

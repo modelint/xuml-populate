@@ -12,41 +12,32 @@ domain Vehicle Guidance
 class Traveling Ego Vehicle
 interaction events
     Get into lane
+    Failed traversal
 completion events
     Already in target lane
---
-initial transitions
-    // This marks a change to fundamental Ego behavior.
-    // An Ego Vehicle is now traveling in a specific lane (not parked, for example),
-    // but could be just stopped in traffic.
-    Travel > DRIVING IN LANE
+    Invalid target lane
 --
 state DRIVING IN LANE
 activity
     // Proceeding in traffic in a Driving Lane oriented in the legal direction of traffic
     // as defined by that lane's Conduit
+    // For this demo, we assume that the Ego is always traveling.
+    // In an expanded demo we would create a new instance of this class when transitioning
+    // into the traveling behavior.
 transitions
     Get into lane > Set destination
 --
-state Set destination( inside : Lane Division ID, outside : Lane Division ID )
+state Set destination( inside : Lane Division ID, outside : Lane Division ID , road segment : Road Segment ID )
 activity
     // Get our active and target driving lanes
     active dl .= /R151/Active Driving Lane
-    target dl .= Driving Lane( Inside division : ^inside, Outside division : ^outside, Road segment : active dl.Road segment )
+    target dl .= Driving Lane( Inside division : ^inside, Outside division : ^outside, Road segment : ^road segment )
 
-    target dl? : {
-
-    } : Target lane not found ->
-        //
-    target dl.Inside division !=
-    // Create an multi-lane maneuver (MLM) to validate and execute the maneuver
-
-    // Get reference to the target lane and create an MLM
-    Get into lane *> Multi Lane Maneuver( Completion turn signal : turn signal ) &R157 target el, /R160/Active Driving Lane
-
-
-
+    target dl?
+        Get into lane *> Multi Lane Maneuver( Completion turn signal : turn signal ) &R157 target el, /R160/Active Driving Lane
+    : Failed traversal ->
 transitions
+    Invalid taget lane > Reject lane change
     Initially stop > APPROACHING ASSUMING STOP
     Initially go > APPROACHING ASSUMING GO
 
