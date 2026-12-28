@@ -55,16 +55,58 @@ attributes
     Road segment {I}
 --
 class Driving Lane Change, DLC
+description
+This is a behavior where the Ego Vehicle moves out of its Active (current)
+Driving Lane into an adjacent target Driving Lane. Ideally, the Ego Vehicle
+waits for space to open so that it can enter the target lane, indicates via
+turn signal in advance, enters the lane if it is still open (space available
+and traversal legal), continues to indicate and then waits a bit before any
+subsequent lane change.
+
+A lot can go wrong with this ideal behavioral pattern. The driver may not
+signal adequately in advance, or a sudden intrusion into the target lane may
+force a return to the source lane. Nonetheless, we can anticipate and
+characterize both the ideal and non-ideal occurrences and stages in a Driving
+Lane Change.
+
+Like all behaviors it terminates at some point successfully or unsuccessfully.
+An unsuccessful termination will be due to an undesired event or a timeout.
+identifiers
 attributes
     Ego : Ego ID {I, R152}
     Target lane inside division : Lane Division ID {I2, R152c}
     Target lane outside division : Lane Division ID {I2, R152c}
     Road segment : Road Segment ID {I2, R152}
     Target lane open : Boolean = false
+    --
+    Whether or not there is space available in the target lane to permit entry.
+    This does not take into account whether or not it is currently legal to
+    traverse into the target lane. So, while the target lane may be clear of ado
+    vehicles, it may yet be illegal or physically impossible to cross over.
+    --
     Traverse ok : Boolean = false
+    --
+    The target lane is clear of traffic and any dangerous obstacles, static or
+    moving. This property applies to the target lane interior and not necessarily
+    the interstitial Lane Division which may physically or legally forbid crossing.
+
+    (The external process that sets this value may consider the lane division, but
+    we should not depend on that)
+    --
     Premature crossing : Boolean = false
+    --
+    The target lane was entered before adequate time had passed. We set this value
+    true to record the suboptimal condition while carrying on with the maneuver.
+    --
     Lingering crossing : Boolean = false
+    --
+    The time taken to cross over the interstitial Lane Division was exceeded during
+    traversal into the target lane.
+    --
     Max lane change time exceeded : Boolean = false
+    --
+    The overall time allotted for the Driving Lane Change maneuver was exceeded.
+    --
 --
 ///methods
 ///    Start monitoring target lane()
@@ -72,12 +114,38 @@ attributes
 ///    Lane status()
 ///--
 class Ego Vehicle, EV
+description
+There may be numerous other vehicles on the road, but we need to single out our driver’s perspective.
+Our driver could be fully automated, semi-automated, or even a human. In all cases, the driving environment
+is defined relative to this point of view.
+
+That’s why we use the term Ego Vehicle rather than AV or ‘automated vehicle’ since the degree of automation is
+not our concern.
+identifiers
+It may seem odd to place an identifier on our one and only Ego Vehicle, but it ensures consistency within our
+relational modeling formalism. In other words, a set definition populated with a single element is algebraically no
+different than a set with zero or multiple instances. (Any generated code, on the other hand may make such a
+performance enhancing distinction if appropriate)
 attributes
     ID : Ego ID {I}
     Personality {R153}
     Speed : Speed
+    --
+    The current measured speed.
+
+    We assume that measured or otherwise detected or computed values are maintained by some service domain. We’ll only
+    use them when validating some environmental constraint such as whether or not the speed is above the current legal
+    limit or if the mass is inconsistent with a permitted load on a bridge, etc.
+    --
     Heading : Heading
+    --
+    The current measured heading of the Ego Vehicle's forward (windshield) perspective.
+    --
     Mass : Mass
+    --
+    The current assumed or measured mass. This definition will probably be updated and clarified later when we start
+    modeling behavior involving it.
+    --
 --
 class Lane Change Behavior Specification, LCBS
 description
@@ -134,34 +202,97 @@ attributes
     --
 --
 class Multi Lane Maneuver, MLM
+description
+When a Traveling Ego Vehicle needs to get into a different Driving Lane, it begins this type of maneuver. In the simple
+case, the Ego Vehicle changes to a single adjacent Driving Lane. But any number of Lanes (including Non Driving Lanes)
+may be traversed in the process. It may be necessary, for example, to pass through a Dedicated Bike Lane on the way to
+the target Driving Lane.
+
+At each point in this type of maneuver, there is always one Active Driving Lane representing the current travel path of
+the Traveling Ego Vehicle.
+
+If successful, the maneuver will end with the Traveling Ego Vehicle in the requested target Driving Lane as its new
+Active Driving Lane. Otherwise, the maneuver aborts with the vehicle in the source or some intermediate Driving Lane as
+its Active Driving Lane.
 attributes
     Ego : Ego ID {I, R157}
     Target lane inside division : Lane Division ID {I2, R157}
     Target lane outside division : Lane Division ID {I2, R157}
     Road segment : Road Segment ID {I2, R157c}
-    Direction : Inner Outer
+    Direction : Inner_Outer
+    --
+    The direction from the Ego Vehicle toward the target Driving Lane. So if the Ego Vehicle is in the outermost lane,
+    for example, and the target is the innermost lane, the direction would be inner.
+    --
     Completion turn signal : Turn Indicate
+    --
+    Upon successful completion of this maneuver, the turn signal will be left successful. If the maneuver is not
+    successful, this value has no effect.
+    --
     /Turn direction : Left Right
+    --
+    Conversion of the Direction attribute value to left or right taking into account the Ego’s Traffic Territory (USA,
+    Japan, etc)
+    --
     Abort requested : Boolean = false
+    --
+    If the requester, such as Entrance Lane Approach, wishes to terminate the Multi Lane Maneuver, it sets this value to
+    true. This is necessary since an individual Lane Transition will need to complete before the termination request can
+    be processed.
+    --
 --
 class Non Traveling Ego Vehicle, EVNT
+description
+An On Road Ego Vehicle that is not currently in any Driving Lane or transitioning in or out of a Driving Lane is, by our
+definition, not traveling. A Non Traveling Ego Vehicle may be coasting along in a Shoulder Lane or parking in a Parking
+Lane, for example.
 attributes
     Ego : Ego ID {I, R156}
 --
 class On Road Ego Vehicle, RDEGO
+description
+Here we distinguish an Ego Vehicle driving on a Road as distinct from an off road Ego Vehicle which might be in a
+parking garage or driveway.
+
+While it is certainly true that many vehicle behaviors apply equally well on the road or in a parking lot, there are
+many which vary. For example, you cannot perform a lane change in a parking lot. There are no shared bike lanes,
+shoulders, or parking lanes (as they are defined in the Road Subsystem anyway). You do not encounter a signalized
+intersection in a parking lot. But wait, could you? It certainly is not difficult to imagine such an arrangement, but it
+would be a rare exception. And, in such an exception, we might find a way to define some kind of road equivalent
+internal to such an elaborate parking lot.
+
+Until we model parking the parking lot environment and clarify what’s in and out, it is safest to assume that these are
+completely different environments, each with their own specific rules and geometries. By singling out an Ego Vehicle on
+Road, we emphasize that this is the only environment that we are defining and that, outside this environment, our
+driving environment assumptions do not necessarily apply.
+identifiers
+Since there can exist at most one instance of Ego Vehicle on Road, it stands to reason that either attribute, given a
+value, will yield exactly zero or one instance.
 attributes
     Ego : Ego ID {I, R150}
     Road : Road ID {I2, R150}
 --
 class Personality
+description
+There are a variety of tunable parameters that influence how the Ego Vehicle will behave during certain maneuvers or and
+conditions. It is helpful to specify multiple sets of such parameters so that we can test.
 attributes
     Name : Personality Name {I}
+    --
+    A name that reflects the purpose of a given parameter set such as "Conservative", "Polite Canadian", "Urban
+    aggressive", "Passive Aggressive Swedish", "Press Demo", etc.
+    --
 --
 class Road <import:Road>
 attributes
     ID {I}
 --
 class Traveling Ego Vehicle, EVTRAV
+description
+When an Ego Vehicle is in a Driving Lane (or transitioning between them) it is
+said to be ‘traveling’. Whether or not the Ego Vehicle is actually moving is
+immaterial. It could be stopped in traffic or waiting for a light to change,
+for example.
 attributes
     Ego : Ego ID {I, R156}
 --
@@ -206,6 +337,14 @@ relationships
     1 Active Driving Lane
     Active Driving Lane.Ego -> Traveling Ego Vehicle.Ego
     Active Driving Lane.(Current lane inside division, Current lane outside division, Road segment) -> Driving Lane.(Inside division, Outside division, Road segment)
+    --
+    An Ego Vehicle On Road is certainly on the Road, but could be in a Non Driving Lane. The vehicle may be pulled over
+    on the shoulder or it may be in a Shared Single Road Lane. In the latter case, a lane change would be out of the
+    question since there is only one lane in the Road. So, the fact that a Traveling Ego Vehicle is in a Driving Lane is
+    a key qualification for a number of possible behaviors.
+
+    A given Driving Lane may or may not be currently occupied by the Ego Vehicle at the moment.
+    --
 --
     R152
     is traversed by, 1c Multi Lane Maneuver
@@ -235,17 +374,38 @@ relationships
     behavior is tuned by, 1 Personality
     tunes behavior of, 1c Ego Vehicle
     Ego Vehicle.Personality -> Personality.Name
+    --
+    The Ego Personality represents the collection of parameters that configure the behavior of the Ego Vehicle. We may
+    define multiple personalities for diagnostic purposes. Or, we may need to deploy our automated vehicles with a
+    choice of personalities that can be selected in the field. The important point, though, is that, at any given time,
+    the Ego Vehicle as exactly one controlling personality tuning its behavior.
+
+    Assuming multiple personalities have been defined, from the perspective of each, it either is or is not the
+    controlling personality.
+    --
 --
     R154
     defines, 1 Lane Change Behavior Specification
     is defined for, 1 Personality
     Lane Change Behavior Specification.Personality -> Personality.Name
+    --
+    There will be many components to the Personality. For now, there is only one and that is the Lane Change Behavior
+    Specification. The specification cannot stand alone as it is part of the overall personality package.
+    --
 --
     R156
     On Road Ego Vehicle +
         Non Traveling Ego Vehicle
         Traveling Ego Vehicle
     <subclass>.Ego -> On Road Ego Vehicle.Ego
+    --
+    When an On Road Ego Vehicle is in a Driving Lane it is considered to be traveling. Otherwise it is not.
+
+    Certain driving rules and policies apply when an On Road Ego Vehicle is traveling, such as the requirement that it
+    always be in a Driving Lane (or transitioning between them) that don’t apply to a vehicle that may be parked or
+    coasting in a Road Segment somewhere like a Shoulder or Exclusion Lane. In particular, we can always ask an On Road
+    Ego Vehicle, ‘What Driving Lane are you in?’ and always get an answer, even during a lane transition.
+    --
 --
     R157
     is desired lane of, 1c Traveling Ego Vehicle
