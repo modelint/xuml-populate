@@ -4,10 +4,11 @@ Session notes, December 28, 2026
 
 ## The driving models have moved
 
-The driving case study is now maintained in [driving-dlc](https://github.com/modelint/driving-dlc), under `input/driving`.
+The driving case study is now maintained in [driving-dlc](https://github.com/modelint/driving-dlc), under `models/driving`.
 Edit the models there.
 
-- `input/driving` here was replaced by a relative symbolic link, `../../DrivingDLC/input/driving`.
+- `input/driving` here was replaced by a relative symbolic link, `../../DrivingDLC/models/driving`
+  (`input` was renamed to `models` in DrivingDLC after the move).
 - Nothing has been committed. Git shows the 25 old files as deleted and the link as untracked. The old files are in the
   history as of `4285a7e`, which is pushed to `refine`.
 - The link is expected to move to an untracked directory. `working/` is already ignored and is at the same depth as `input/`,

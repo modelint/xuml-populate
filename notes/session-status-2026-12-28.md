@@ -11,7 +11,7 @@ at a time. The next model to work on is `evtrav.xsm`, because it blocks every fu
 
 - **Driving models:** the [driving-dlc](https://github.com/modelint/driving-dlc) project, checked out beside this one as
   `DrivingDLC`, on branch `refine`. Edit and commit model changes there. `working/driving` here is a symbolic link to its
-  `input/driving`.
+  `models/driving`.
 - **popsystem:** this project, branch `refine`, pushed through `e820f65`. This note was written after that commit.
 - **Environment:** `~/SDEV/Environments/xuml-populate` (Python 3.13). All packages were brought up to date on December 27,
   including xcm-parser 0.4.0, xsm-parser 1.1.0, scrall 0.16.0, mi-pyral 2.14.1, xuml-metamodel 1.0.1 and pytest.
