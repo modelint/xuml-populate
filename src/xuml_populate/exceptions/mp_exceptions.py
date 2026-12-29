@@ -17,6 +17,9 @@ class MDPopulationException(MPException):
 class BadStateModelName(MPException):
     pass
 
+class BadParameterMultiplicity(MPException):
+    pass
+
 class BadEventResponse(MPException):
     pass
 

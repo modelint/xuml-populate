@@ -15,10 +15,11 @@ from pyral.transaction import Transaction
 
 
 # xUML Populate
-from xuml_populate.populate.actions.aparse_types import SMType, Method_Output_Type
+from xuml_populate.populate.actions.aparse_types import SMType, Method_Output_Type, MaxMult
 from xuml_populate.populate.state_activity import StateActivity
 from xuml_populate.config import mmdb
-from xuml_populate.exceptions.mp_exceptions import MismatchedStateSignature, BadStateModelName, BadEventResponse
+from xuml_populate.exceptions.mp_exceptions import (MismatchedStateSignature, BadStateModelName, BadEventResponse,
+                                                     BadParameterMultiplicity)
 from xuml_populate.populate.flow import Flow
 from xuml_populate.populate.signature import Signature
 from xuml_populate.populate.activity import Activity
@@ -130,13 +131,21 @@ class StateModel:
                 # Create a Data flow
                 # Populate the Parameter's type if it hasn't already been populated
                 MMtype.populate_unknown(name=p.type, domain=sm.domain)
+                if p.mult and p.type not in MMtype.class_names:
+                    msg = (f"Single instance specified for parameter [{p.name} : {p.type}.{p.mult}] of state "
+                           f"[{s.state.name}] in state model [{self.sm_name}], but [{p.type}] is not a class")
+                    _logger.error(msg)
+                    raise BadParameterMultiplicity(msg)
                 if not shared_sig:
                     # We populate Parameters only if this is a new Signature
                     Relvar.insert(db=mmdb, tr=tr_SM, relvar='Parameter', tuples=[
                         Parameter_i(Name=p.name, Signature=signum, Domain=sm.domain, Type=p.type)
                     ])
+                # A parameter typed by a class may be supplied with any number of instances unless it is
+                # marked as a single instance, Driving Lane.1 for example
                 input_fid = Flow.populate_data_flow_by_type(mm_type=p.type, anum=anum,
                                                             domain=sm.domain, label=p.name,
+                                                            mult=MaxMult.ONE if p.mult else MaxMult.MANY,
                                                             activity_tr=tr_SM).fid
                 Relvar.insert(db=mmdb, tr=tr_SM, relvar='Activity Input', tuples=[
                     Activity_Input_i(Parameter=p.name, Signature=signum, Domain=sm.domain,

@@ -144,7 +144,10 @@ class CreateAction:
                                        attrs={"Name": "From_attribute", "Class": "From_class", "Domain": "Domain"})
         attr_names_r = Relation.project(db=mmdb, relation="attrs", attributes=("Name", "Scalar",),
                                         svar_name="attr_name_types")
-        attr_names = {n["Name"] for n in attr_names_r.body}
+        # A derived attribute is computed, never initialized, so it is excluded
+        R = f"Class:<{self.class_name}>, Domain:<{self.domain}>"
+        derived_r = Relation.restrict(db=mmdb, relation='Derived Attribute', restriction=R)
+        attr_names = {n["Name"] for n in attr_names_r.body} - {n["Name"] for n in derived_r.body}
 
         # These are the droids we're looking for
         ref_attr_names = {n["From_attribute"] for n in attr_ref_r.body}  # All of the referential attribute names
@@ -224,13 +227,13 @@ class CreateAction:
             if len(default_ival_r.body) == 1:
                 # Indicate that there is a value available in the metamodel
                 Relvar.insert(db=mmdb, tr=tr_Create, relvar='Default Initialization', tuples=[
-                    Default_Initialization_i(Create_action=self.action_id, Attribute=r, Class=self.class_name,
+                    Default_Initialization_i(Create_action=self.action_id, Attribute=da, Class=self.class_name,
                                              Activity=self.anum, Domain=self.domain,
                                              Initial_value_specified=True)
                 ])
             else:
                 Relvar.insert(db=mmdb, tr=tr_Create, relvar='Default Initialization', tuples=[
-                    Default_Initialization_i(Create_action=self.action_id, Attribute=r, Class=self.class_name,
+                    Default_Initialization_i(Create_action=self.action_id, Attribute=da, Class=self.class_name,
                                              Activity=self.anum, Domain=self.domain,
                                              Initial_value_specified=False)
                 ])

@@ -23,10 +23,11 @@ if TYPE_CHECKING:
 
 from xuml_populate.config import mmdb
 from xuml_populate.populate.flow import Flow
+from xuml_populate.populate.mm_type import MMtype
 from xuml_populate.names import IPS_name  # Initial pseudo-state name
 from xuml_populate.populate.delegated_creation import DelegatedCreationActivity
 from xuml_populate.populate.actions.expressions.enumflow import EnumFlow
-from xuml_populate.populate.actions.aparse_types import Boundary_Actions, SMType
+from xuml_populate.populate.actions.aparse_types import Boundary_Actions, SMType, Content, MaxMult
 from xuml_populate.populate.actions.action import Action
 from xuml_populate.populate.actions.read_action import ReadAction
 from xuml_populate.populate.flow import Flow_ap
@@ -277,7 +278,7 @@ class SignalAction:
             iset_parses = [ref.iset1, ref.iset2] if ref.iset2 else [ref.iset1]
             ref_inits[ref.rnum.rnum] = []
             for ip in iset_parses:
-                if type(ip).__name__ == 'N_a':
+                if type(ip).__name__ in ('N_a', 'IN_a'):
                     # The reference is just the name of a non scalar flow already populated in our activity
                     # InstanceSet will expect a list of components, so we'll just make this a single component list
                     iset_comps = [ip]
@@ -289,6 +290,16 @@ class SignalAction:
                     iset_comps = ip # Should be a list of components
                 iset = InstanceSet(iset_components=iset_comps, activity=self.activity)
                 ain, aout, f = iset.process()
+                if f is None or f.max_mult != MaxMult.ONE:
+                    # Each reference must be supplied by a single instance flow
+                    ref_name = getattr(ip, 'name', ip)
+                    problem = "not found" if f is None else "not a single instance"
+                    msg = (f"Reference [{ref_name}] for {ref.rnum.rnum} is {problem}, creating [{dest_class}] "
+                           f"in {self.activity.activity_path}")
+                    if f is not None and type(ip).__name__ == 'IN_a':
+                        msg += f". If at most one is supplied, declare the parameter type as {f.tname}.1"
+                    _logger.error(msg)
+                    raise ActionException(msg)
                 # Add the flow id holding the reference to the ref1 slot for the rnum
                 ref_inits[ref.rnum.rnum].append(f.fid)
                 # TODO: <1> Figure out what to do about ain, aout for else case above
@@ -303,7 +314,7 @@ class SignalAction:
         R = f"Class:<{dest_class}>, Domain:<{self.domain}>"
         ip_state_r = Relation.restrict(db=mmdb, relation='Initial Pseudo State', restriction=R)
         if len(ip_state_r.body) != 1:
-            msg = f"Single initial_pseudo_state Pseudo State for Lifecycle: [{self.class_name}] not defined in metamodel"
+            msg = f"Single initial_pseudo_state Pseudo State for Lifecycle: [{dest_class}] not defined in metamodel"
             _logger.error(msg)
             raise ActionException(msg)
         creation_activity_anum = ip_state_r.body[0]["Creation_activity"]
@@ -565,6 +576,15 @@ class SignalAction:
                 _logger.error(msg)
                 raise ActionException(msg)
 
+            param_type = parameter_r.body[0]['Type']
+            if param_type in MMtype.class_names:
+                param_flow = self.process_instance_param(param=p, class_name=param_type, signum=evspec_sig)
+                Relvar.insert(db=mmdb, tr=tr_Signal, relvar='Supplied Parameter Value', tuples=[
+                    Supplied_Parameter_Value_i(Parameter=p.pname, Signature=evspec_sig, Action=self.action_id,
+                                               Activity=self.anum, Domain=self.domain, Data_flow=param_flow.fid)
+                ])
+                continue
+
             se = ScalarExpr(expr=p.sval, input_instance_flow=self.activity.xiflow, activity=self.activity)
             b, sflows = se.process()
             # Verify that a scalar flow was found
@@ -577,6 +597,59 @@ class SignalAction:
                 Supplied_Parameter_Value_i(Parameter=p.pname, Signature=evspec_sig, Action=self.action_id,
                                            Activity=self.anum, Domain=self.domain, Data_flow=param_flow.fid)
             ])
+
+    def process_instance_param(self, param, class_name: str, signum: str) -> Flow_ap:
+        """
+        Obtain the instance flow supplied for a parameter typed by a class and verify that it
+        conforms to the class and multiplicity declared in the destination state's signature
+
+        Args:
+            param: The parsed supplied parameter
+            class_name: The parameter's type
+            signum: The destination state signature number
+
+        Returns:
+            The supplied instance flow
+        """
+        context = f"parameter [{param.pname}] of event [{self.event_name}] in {self.activity.activity_path}"
+
+        # Extract the instance set components from the supplied value
+        components = None
+        match type(param.sval).__name__:
+            case 'N_a' | 'IN_a':
+                components = [param.sval]
+            case 'INST_a':
+                components = param.sval.components
+            case 'INST_PROJ_a':
+                if not (param.sval.qty or param.sval.projection or param.sval.op_chain):
+                    iset = param.sval.iset
+                    components = iset.components if type(iset).__name__ == 'INST_a' else [iset]
+        flow = None
+        if components:
+            iset = InstanceSet(input_instance_flow=self.input_instance_flow, iset_components=components,
+                               activity=self.activity)
+            ain, _, flow = iset.process()
+            if ain:
+                self.aids_in.add(ain)
+        if flow is None or flow.content != Content.INSTANCE:
+            msg = f"Instances of [{class_name}] must be supplied for {context}"
+            _logger.error(msg)
+            raise ActionException(msg)
+        if flow.tname != class_name:
+            msg = f"Instances of [{flow.tname}] supplied, but [{class_name}] expected for {context}"
+            _logger.error(msg)
+            raise ActionException(msg)
+
+        # The multiplicity declared by the destination is that of its corresponding activity input flow.
+        # Any state with this signature will do, since they all declare the same multiplicity.
+        R = f"Parameter:<{param.pname}>, Signature:<{signum}>, Domain:<{self.domain}>"
+        input_t = Relation.restrict(db=mmdb, relation="Activity Input", restriction=R).body[0]
+        dest_flow = Flow.lookup_data(fid=input_t['Input_flow'], anum=input_t['Activity'], domain=self.domain)
+        if dest_flow.max_mult == MaxMult.ONE and flow.max_mult != MaxMult.ONE:
+            msg = f"Multiple instances supplied, but a single instance [{class_name}.1] expected for {context}"
+            _logger.error(msg)
+            raise ActionException(msg)
+        return flow
 
     def populate_delay(self, delay_parse):
         """
